@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cortijo Andaluz — Recorrido Arquitectónico 3D</title>
+  <style>
+    :root {
+      --bg-glass: rgba(15, 18, 22, 0.68);
+      --border: rgba(255, 255, 255, 0.14);
+      --accent: #d8a24a;
+      --text: #f5f5f4;
+      --muted: #b8bec8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #141920;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+      color: var(--text);
+      user-select: none;
+    }
+
+    #canvas-wrap { position: fixed; inset: 0; }
+
+    /* Minimal Top Header */
+    .topbar {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      right: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 20;
+      gap: 12px;
+    }
+
+    .brand-chip, .sun-chip {
+      pointer-events: auto;
+      background: var(--bg-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+
+    .back-console {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(216, 162, 74, 0.2);
+      border: 1px solid rgba(216, 162, 74, 0.55);
+      color: #fde68a;
+      font-size: 11px;
+      font-weight: 600;
+      text-decoration: none;
+      letter-spacing: 0.04em;
+      transition: all 0.15s ease;
+    }
+    .back-console:hover {
+      background: rgba(216, 162, 74, 0.35);
+      color: #fff;
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .brand-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .sun-chip {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .sun-label {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .sun-label strong {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      margin-left: 4px;
+    }
+
+    input[type="range"] {
+      width: 118px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .ctrl-btn {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(216, 162, 74, 0.65);
+    }
+    .ctrl-btn.active {
+      background: rgba(216, 162, 74, 0.24);
+      border-color: rgba(216, 162, 74, 0.72);
+      color: #fff;
+    }
+
+    /* Bottom Architectural Camera Dock */
+    .dock {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
+      z-index: 20;
+      max-width: 94vw;
+      overflow-x: auto;
+    }
+
+    .cam-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+    }
+    .cam-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+    .cam-btn.active {
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+    }
+
+    .hint-pill {
+      position: fixed;
+      bottom: 68px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11.5px;
+      color: rgba(245, 245, 244, 0.86);
+      background: rgba(15, 18, 22, 0.56);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 5px 13px;
+      border-radius: 999px;
+      pointer-events: none;
+      z-index: 18;
+      opacity: 1;
+      transition: opacity 0.6s ease;
+    }
+    .hint-pill.fade { opacity: 0; }
+
+    .ref-card {
+      position: fixed;
+      bottom: 76px;
+      right: 20px;
+      width: 310px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
+      z-index: 25;
+      display: none;
+    }
+    .ref-card.open { display: block; }
+    .ref-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      font-size: 11.5px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    .ref-tabs { display: flex; gap: 6px; }
+    .ref-tab {
+      border: 0; background: rgba(255,255,255,0.08); color: #fff;
+      padding: 3px 8px; border-radius: 999px; font-size: 11px; cursor: pointer;
+    }
+    .ref-tab.active { background: rgba(216, 162, 74, 0.35); }
+    .ref-card img { width: 100%; display: block; aspect-ratio: 16/9; object-fit: cover; }
+
+    /* Clean Architectural Intro Curtain */
+    #loading-curtain {
+      position: fixed;
+      inset: 0;
+      background: rgba(14, 17, 22, 0.72);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      padding: 20px;
+      transition: opacity 0.35s ease;
+    }
+    #loading-curtain.hidden { opacity: 0; pointer-events: none; }
+
+    .intro-card {
+      max-width: 440px;
+      width: 100%;
+      background: rgba(18, 22, 28, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 20px;
+      padding: 28px 30px;
+      text-align: center;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+    }
+
+    .intro-eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .intro-card h1 {
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    .intro-card p {
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.55;
+      margin-bottom: 20px;
+    }
+
+    .enter-btn {
+      width: 100%;
+      border: 0;
+      background: #f5f5f4;
+      color: #111827;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 12px 20px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .enter-btn:hover { background: #ffffff; }
+    .enter-btn:disabled { opacity: 0.5; cursor: wait; }
+
+    .intro-status {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <div class="topbar">
+    <div class="brand-chip">
+      <a class="back-console" href="../../">← VOLVER A LA CONSOLA</a>
+      <div class="brand-title">Cortijo Andaluz · Visita Arquitectónica 3D</div>
+      <div class="brand-sub" id="zone-sub">Vista Aérea · Modelo PBR con iluminación física</div>
+    </div>
+
+    <div class="sun-chip">
+      <span class="sun-label">Hora solar <strong id="sun-time-text">16:30</strong></span>
+      <input type="range" id="sun-slider" min="8" max="20.2" step="0.1" value="16.5" />
+      <button class="ctrl-btn" id="mode-btn">Caminar a pie (F)</button>
+      <button class="ctrl-btn" id="ref-btn">Fotos DJI (C)</button>
+      <button class="ctrl-btn" id="audio-btn">Sonido: Off</button>
+      <button class="ctrl-btn" id="lock-btn">Cámara libre</button>
+    </div>
+  </div>
+
+  <div class="hint-pill" id="hint-pill">
+    Arrastra con el ratón para mirar · W A S D o flechas para moverte · E / Q altura en vuelo · 1–5 vistas
+  </div>
+
+  <div class="ref-card" id="ref-card">
+    <div class="ref-head">
+      <span>Referencia real DJI</span>
+      <div class="ref-tabs">
+        <button class="ref-tab active" data-ref="./assets/ref/DJI_0087.JPG">Aérea</button>
+        <button class="ref-tab" data-ref="./assets/ref/DJI_0084.JPG">Piscina</button>
+      </div>
+    </div>
+    <img id="ref-img" src="./assets/ref/DJI_0087.JPG" alt="Foto aérea DJI de referencia" />
+  </div>
+
+  <div class="dock">
+    <button class="cam-btn active" data-cam="0">Vista Aérea</button>
+    <button class="cam-btn" data-cam="1">Entrada Principal</button>
+    <button class="cam-btn" data-cam="2">Patio y Arcos</button>
+    <button class="cam-btn" data-cam="3">Piscina y Caseta</button>
+    <button class="cam-btn" data-cam="4">Cascada Trasera</button>
+    <button class="cam-btn" data-cam="5">Patio de la Fuente</button>
+  </div>
+
+  <div id="loading-curtain">
+    <div class="intro-card">
+      <div class="intro-eyebrow">Visualización Arquitectónica 3D</div>
+      <h1>Recorrido del Cortijo</h1>
+      <p>Modelo reconstruido en Blender 5.3 con mapas PBR de cal blanca, teja árabe, barro, piedra y follaje orgánico, cielo atmosférico físico y agua animada en tiempo real.</p>
+      <button class="enter-btn" id="enter-btn" disabled>Cargando modelo PBR…</button>
+      <div class="intro-status" id="intro-status">Preparando texturas e iluminación…</div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { Sky } from 'three/addons/objects/Sky.js';
+
+    // --- High-Quality Archviz Renderer ---
+    const wrap = document.getElementById('canvas-wrap');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.96;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    wrap.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xcbdbe8, 0.0028);
+
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.12, 420);
+
+    // --- Physical Atmospheric Sky + Real-Time PMREM IBL Reflections ---
+    const sky = new Sky();
+    sky.scale.setScalar(4500);
+    scene.add(sky);
+
+    const skyUniforms = sky.material.uniforms;
+    skyUniforms['turbidity'].value = 3.2;
+    skyUniforms['rayleigh'].value = 1.45;
+    skyUniforms['mieCoefficient'].value = 0.0045;
+    skyUniforms['mieDirectionalG'].value = 0.82;
+
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    pmremGenerator.compileEquirectangularShader();
+    let envRT = null;
+
+    // Physical Sun + Sky Hemisphere Bounce Light
+    const sunLight = new THREE.DirectionalLight(0xfff4e0, 2.8);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(4096, 4096);
+    sunLight.shadow.camera.near = 4;
+    sunLight.shadow.camera.far = 160;
+    const sc = 56;
+    sunLight.shadow.camera.left = -sc;
+    sunLight.shadow.camera.right = sc;
+    sunLight.shadow.camera.top = sc;
+    sunLight.shadow.camera.bottom = -sc;
+    sunLight.shadow.bias = -0.00035;
+    sunLight.shadow.normalBias = 0.03;
+    scene.add(sunLight);
+
+    const hemiLight = new THREE.HemisphereLight(0xd9ecff, 0x9b8768, 0.72);
+    scene.add(hemiLight);
+
+    // Warm architectural evening lights (activate smoothly near dusk)
+    const poolGlow = new THREE.PointLight(0x38bdf8, 0, 22, 1.5);
+    poolGlow.position.set(-20, 1.8, -8.5);
+    scene.add(poolGlow);
+
+    const patioGlow = new THREE.PointLight(0xffbe6b, 0, 24, 1.5);
+    patioGlow.position.set(-2.0, 3.8, -2.0);
+    scene.add(patioGlow);
+
+    const gateGlow = new THREE.PointLight(0xffb85c, 0, 18, 1.6);
+    gateGlow.position.set(0.0, 2.6, 14.5);
+    scene.add(gateGlow);
+
+    const porchGlow = new THREE.PointLight(0xffbe6b, 0, 18, 1.6);
+    porchGlow.position.set(-3.5, 2.8, -4.8);
+    scene.add(porchGlow);
+
+    const lanternMats = [];
+
+    const sunVec = new THREE.Vector3();
+    function updateSunFromHour(hour, rebuildEnv = true) {
+      // Map solar hour [8..20.2] to realistic Andalusian sun arc (elevation + azimuth)
+      const hNorm = (hour - 6.0) / 14.5; // 0 at 06:00, 0.5 at 13:15, 1 at 20:30
+      const elevDeg = Math.max(2.5, Math.sin(Math.max(0.02, Math.min(0.98, hNorm)) * Math.PI) * 62.0);
+      const azimDeg = 75 + hNorm * 205; // East -> South -> West
+
+      const phi = THREE.MathUtils.degToRad(90 - elevDeg);
+      const theta = THREE.MathUtils.degToRad(azimDeg);
+      sunVec.setFromSphericalCoords(1, phi, theta);
+
+      skyUniforms['sunPosition'].value.copy(sunVec);
+      sunLight.position.copy(sunVec).multiplyScalar(68);
+
+      // Warm color shift as sun nears horizon
+      const warmFactor = Math.max(0, Math.min(1, (22 - elevDeg) / 20));
+      sunLight.color.setRGB(1.0, 0.96 - warmFactor * 0.24, 0.89 - warmFactor * 0.44);
+      sunLight.intensity = 1.6 + Math.sin(THREE.MathUtils.degToRad(elevDeg)) * 1.6;
+      hemiLight.intensity = 0.42 + Math.sin(THREE.MathUtils.degToRad(elevDeg)) * 0.38;
+
+      // Fog harmonizes with sun elevation
+      const fogCol = new THREE.Color().setRGB(
+        0.74 + warmFactor * 0.14,
+        0.81 - warmFactor * 0.16,
+        0.88 - warmFactor * 0.34
+      );
+      scene.fog.color.copy(fogCol);
+
+      // Subtle dusk lights & glowing Andalusian wrought-iron lanterns
+      const dusk = Math.max(0, Math.min(1, (14 - elevDeg) / 11));
+      poolGlow.intensity = dusk * 28;
+      patioGlow.intensity = dusk * 22;
+      gateGlow.intensity = dusk * 18;
+      porchGlow.intensity = dusk * 20;
+      lanternMats.forEach((m) => { m.emissiveIntensity = 0.25 + dusk * 2.8; });
+
+      // Update label
+      const hh = Math.floor(hour);
+      const mm = Math.round((hour - hh) * 60);
+      document.getElementById('sun-time-text').textContent =
+        `${String(hh).padStart(2, '0')}:${String(mm === 60 ? 0 : mm).padStart(2, '0')}`;
+
+      if (rebuildEnv) {
+        if (envRT) envRT.dispose();
+        envRT = pmremGenerator.fromScene(sky, 0.04);
+        scene.environment = envRT.texture;
+        scene.environmentIntensity = 0.72;
+      }
+    }
+
+    updateSunFromHour(16.5, true);
+
+    // --- Animated Realistic Water Setup ---
+    const texLoader = new THREE.TextureLoader();
+    const waterNormal = texLoader.load('./assets/textures/water_normal.png');
+    waterNormal.wrapS = waterNormal.wrapT = THREE.RepeatWrapping;
+    waterNormal.repeat.set(5, 8);
+
+    const fallNormal = texLoader.load('./assets/textures/water_normal.png');
+    fallNormal.wrapS = fallNormal.wrapT = THREE.RepeatWrapping;
+    fallNormal.repeat.set(3, 2);
+
+    const poolWaterMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1aa6bf,
+      roughness: 0.06,
+      metalness: 0.02,
+      transmission: 0.58,
+      ior: 1.333,
+      thickness: 0.8,
+      reflectivity: 0.9,
+      transparent: true,
+      opacity: 0.84,
+      normalMap: waterNormal,
+      normalScale: new THREE.Vector2(0.32, 0.32),
+      envMapIntensity: 1.4
+    });
+
+    // Procedural bright cascading foam-streak texture for visual waterfall curtain!
+    const wfCanvas = document.createElement('canvas');
+    wfCanvas.width = 256; wfCanvas.height = 256;
+    const wfCtx = wfCanvas.getContext('2d');
+    const grad = wfCtx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0.0, '#d8f6ff');
+    grad.addColorStop(0.18, '#5bd2ec');
+    grad.addColorStop(0.82, '#34b8dc');
+    grad.addColorStop(1.0, '#e8fbff');
+    wfCtx.fillStyle = grad;
+    wfCtx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 95; i++) {
+      const x = Math.random() * 256;
+      const w = 1.5 + Math.random() * 5.5;
+      const y = Math.random() * 256;
+      const h = 45 + Math.random() * 140;
+      wfCtx.fillStyle = `rgba(255, 255, 255, ${0.18 + Math.random() * 0.42})`;
+      wfCtx.fillRect(x, y, w, h);
+      wfCtx.fillRect(x, y - 256, w, h);
+    }
+    const wfColorTex = new THREE.CanvasTexture(wfCanvas);
+    wfColorTex.wrapS = wfColorTex.wrapT = THREE.RepeatWrapping;
+    wfColorTex.colorSpace = THREE.SRGBColorSpace;
+
+    const waterfallMat = new THREE.MeshPhysicalMaterial({
+      map: wfColorTex,
+      color: 0xffffff,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.16,
+      roughness: 0.10,
+      metalness: 0.02,
+      transparent: true,
+      opacity: 0.88,
+      normalMap: fallNormal,
+      normalScale: new THREE.Vector2(0.65, 0.65),
+      envMapIntensity: 1.55
+    });
+
+    // Animated waterfall falling droplets + rising splash mist particles!
+    const DROP_COUNT = 260;
+    const dropPos = new Float32Array(DROP_COUNT * 3);
+    const dropVel = new Float32Array(DROP_COUNT);
+    for (let i = 0; i < DROP_COUNT; i++) {
+      dropPos[i * 3 + 0] = -22.15 + Math.random() * 4.30;
+      dropPos[i * 3 + 1] = 0.20 + Math.random() * 1.46;
+      dropPos[i * 3 + 2] = -13.42 + Math.random() * 0.52;
+      dropVel[i] = 1.6 + Math.random() * 1.4;
+    }
+    const dropGeo = new THREE.BufferGeometry();
+    dropGeo.setAttribute('position', new THREE.BufferAttribute(dropPos, 3));
+    const dropMat = new THREE.PointsMaterial({
+      color: 0xe6faff,
+      size: 0.11,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false
+    });
+    const waterfallSpray = new THREE.Points(dropGeo, dropMat);
+    scene.add(waterfallSpray);
+
+    let waterfallFoamObj = null;
+
+    // --- Load V2 PBR Blender GLB ---
+    const enterBtn = document.getElementById('enter-btn');
+    const introStatus = document.getElementById('intro-status');
+    const gltfLoader = new GLTFLoader();
+
+    gltfLoader.load(
+      './assets/cortijo.glb',
+      (gltf) => {
+        const root = gltf.scene;
+        const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+        root.traverse((obj) => {
+          if (!obj.isMesh) return;
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+
+          // Upgrade named water meshes to real-time animated physical water!
+          if (obj.name === 'Water_Waterfall_Foam') {
+            waterfallFoamObj = obj;
+            obj.castShadow = false;
+            return;
+          }
+          if (obj.name.startsWith('Water_Waterfall')) {
+            obj.material = waterfallMat;
+            obj.castShadow = false;
+            return;
+          }
+          if (obj.name.startsWith('Water_')) {
+            obj.material = poolWaterMat;
+            obj.castShadow = false;
+            return;
+          }
+
+          if (obj.material) {
+            obj.material.side = THREE.DoubleSide;
+            if (obj.name.startsWith('Lantern_Glass_')) {
+              obj.material.emissive = new THREE.Color(0xffb84d);
+              obj.material.emissiveIntensity = 0.4;
+              lanternMats.push(obj.material);
+            }
+            // Ensure alpha-cutout foliage cards cast crisp feathery dappled leaf shadows!
+            if (obj.material.name && obj.material.name.startsWith('Mat_Card_')) {
+              obj.material.alphaTest = 0.45;
+              obj.material.transparent = false;
+              obj.material.needsUpdate = true;
+            }
+            ['map', 'normalMap', 'roughnessMap'].forEach((k) => {
+              if (obj.material[k]) {
+                obj.material[k].anisotropy = maxAniso;
+              }
+            });
+            // Enhance reflective glass windows with sky IBL
+            if (obj.material.name === 'Mat_Cristal_Ventana') {
+              obj.material.roughness = 0.05;
+              obj.material.metalness = 0.25;
+              obj.material.envMapIntensity = 1.8;
+            }
+          }
+        });
+
+        scene.add(root);
+        enterBtn.disabled = false;
+        enterBtn.textContent = 'Explorar el cortijo';
+        introStatus.textContent = 'Modelo PBR cargado (texturas Albedo, Normal y Roughness activas)';
+      },
+      (xhr) => {
+        if (xhr.total) {
+          const pct = Math.round((xhr.loaded / xhr.total) * 100);
+          introStatus.textContent = `Cargando geometría y texturas PBR… ${pct}%`;
+        }
+      },
+      (err) => {
+        console.error(err);
+        introStatus.textContent = 'Error cargando cortijo.glb';
+      }
+    );
+
+    // --- Architectural Camera Viewpoints (smoothly interpolated!) ---
+    const VIEWPOINTS = [
+      { label: 'Vista Aérea (Dron)',  pos: [-12.0, 23.5, 35.5], yaw: -0.34, pitch: -0.50, fly: true  },
+      { label: 'Entrada Principal',   pos: [  0.0,  1.72, 22.5], yaw:  0.00, pitch:  0.05, fly: false },
+      { label: 'Patio y Tres Arcos',  pos: [  0.5,  1.72,  6.2], yaw:  0.28, pitch:  0.08, fly: false },
+      { label: 'Piscina y Caseta',    pos: [-21.0,  2.10,  0.8], yaw: -0.05, pitch: -0.04, fly: false },
+      { label: 'Cascada Trasera',     pos: [-20.0,  2.05, -6.2], yaw:  0.00, pitch: -0.08, fly: false },
+      { label: 'Patio de la Fuente',  pos: [ 20.2,  1.72,  6.2], yaw:  0.00, pitch:  0.04, fly: false }
+    ];
+
+    const state = {
+      pos: new THREE.Vector3(-12.0, 23.5, 35.5),
+      targetPos: new THREE.Vector3(-12.0, 23.5, 35.5),
+      yaw: -0.34,
+      pitch: -0.50,
+      targetYaw: -0.34,
+      targetPitch: -0.50,
+      flyMode: true,
+      transitioning: false,
+      velY: 0,
+      onGround: true
+    };
+
+    const keys = {};
+    let isDragging = false, lastX = 0, lastY = 0;
+    let pointerLocked = false;
+
+    const modeBtn = document.getElementById('mode-btn');
+    const zoneSub = document.getElementById('zone-sub');
+    const curtain = document.getElementById('loading-curtain');
+    const hintPill = document.getElementById('hint-pill');
+
+    function setFlyMode(fly) {
+      state.flyMode = fly;
+      modeBtn.textContent = fly ? 'Caminar a pie (F)' : 'Vuelo libre (F)';
+      modeBtn.classList.toggle('active', !fly);
+      if (!fly && state.pos.y > 3.5) {
+        state.pos.y = 1.72;
+        state.targetPos.y = 1.72;
+        state.velY = 0;
+      }
+    }
+
+    function goToViewpoint(idx) {
+      const vp = VIEWPOINTS[idx];
+      if (!vp) return;
+      state.targetPos.set(...vp.pos);
+      state.targetYaw = vp.yaw;
+      state.targetPitch = vp.pitch;
+      state.transitioning = true;
+      setFlyMode(vp.fly);
+      zoneSub.textContent = `${vp.label} · Modelo PBR con iluminación física`;
+      document.querySelectorAll('.cam-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+    }
+
+    // Bind UI
+    enterBtn.addEventListener('click', () => {
+      curtain.classList.add('hidden');
+      setTimeout(() => hintPill.classList.add('fade'), 6500);
+    });
+
+    document.querySelectorAll('.cam-btn').forEach((b) => {
+      b.addEventListener('click', () => goToViewpoint(Number(b.dataset.cam)));
+    });
+
+    modeBtn.addEventListener('click', () => setFlyMode(!state.flyMode));
+
+    document.getElementById('lock-btn').addEventListener('click', () => {
+      curtain.classList.add('hidden');
+      renderer.domElement.requestPointerLock?.();
+    });
+
+    // Reference DJI photo toggle (C)
+    const refCard = document.getElementById('ref-card');
+    const refBtn  = document.getElementById('ref-btn');
+    const refImg  = document.getElementById('ref-img');
+    function toggleRef() {
+      const open = refCard.classList.toggle('open');
+      refBtn.classList.toggle('active', open);
+    }
+    refBtn.addEventListener('click', toggleRef);
+    document.querySelectorAll('.ref-tab').forEach((t) => {
+      t.addEventListener('click', () => {
+        document.querySelectorAll('.ref-tab').forEach(x => x.classList.remove('active'));
+        t.classList.add('active');
+        refImg.src = t.dataset.ref;
+      });
+    });
+
+    // Optional gentle ambient waterfall murmur (Web Audio API, spatial volume by distance to waterfall!)
+    let ambCtx = null, ambGain = null, audioOn = false;
+    const audioBtn = document.getElementById('audio-btn');
+    const wfWorldPos = new THREE.Vector3(-20.0, 1.0, -13.2);
+    function toggleAmbientAudio() {
+      if (!ambCtx) {
+        ambCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const bufSize = ambCtx.sampleRate * 2;
+        const buf = ambCtx.createBuffer(1, bufSize, ambCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < bufSize; i++) {
+          const w = Math.random() * 2 - 1;
+          last = (last + 0.04 * w) / 1.04;
+          data[i] = last * 2.2;
+        }
+        const src = ambCtx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        const filt = ambCtx.createBiquadFilter();
+        filt.type = 'bandpass';
+        filt.frequency.value = 620;
+        filt.Q.value = 0.65;
+        ambGain = ambCtx.createGain();
+        ambGain.gain.value = 0.0;
+        src.connect(filt).connect(ambGain).connect(ambCtx.destination);
+        src.start();
+      }
+      audioOn = !audioOn;
+      if (ambCtx.state === 'suspended') ambCtx.resume();
+      audioBtn.textContent = audioOn ? 'Sonido: On' : 'Sonido: Off';
+      audioBtn.classList.toggle('active', audioOn);
+      if (!audioOn && ambGain) ambGain.gain.setTargetAtTime(0.0, ambCtx.currentTime, 0.15);
+    }
+    audioBtn.addEventListener('click', toggleAmbientAudio);
+
+    const sunSlider = document.getElementById('sun-slider');
+    let envDebounce = null;
+    sunSlider.addEventListener('input', (e) => {
+      const h = parseFloat(e.target.value);
+      updateSunFromHour(h, false);
+      clearTimeout(envDebounce);
+      envDebounce = setTimeout(() => updateSunFromHour(h, true), 120);
+    });
+
+    document.addEventListener('pointerlockchange', () => {
+      pointerLocked = document.pointerLockElement === renderer.domElement;
+      document.getElementById('lock-btn').classList.toggle('active', pointerLocked);
+    });
+
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      if (!curtain.classList.contains('hidden')) return;
+      if (e.button === 0) {
+        isDragging = true;
+        state.transitioning = false;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      }
+    });
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!curtain.classList.contains('hidden')) return;
+      if (pointerLocked) {
+        state.transitioning = false;
+        state.targetYaw   -= e.movementX * 0.0020;
+        state.targetPitch -= e.movementY * 0.0020;
+        state.targetPitch = Math.max(-1.38, Math.min(1.22, state.targetPitch));
+      } else if (isDragging) {
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        state.targetYaw   -= dx * 0.0042;
+        state.targetPitch -= dy * 0.0042;
+        state.targetPitch = Math.max(-1.38, Math.min(1.22, state.targetPitch));
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (!curtain.classList.contains('hidden')) return;
+      if (e.code === 'KeyF') setFlyMode(!state.flyMode);
+      if (e.code === 'KeyC') toggleRef();
+      if (e.code === 'KeyM') toggleAmbientAudio();
+      if (e.code === 'Digit1') goToViewpoint(0);
+      if (e.code === 'Digit2') goToViewpoint(1);
+      if (e.code === 'Digit3') goToViewpoint(2);
+      if (e.code === 'Digit4') goToViewpoint(3);
+      if (e.code === 'Digit5') goToViewpoint(4);
+      if (e.code === 'Digit6') goToViewpoint(5);
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // --- Smooth Render Loop ---
+    const clock = new THREE.Clock();
+    const fwd = new THREE.Vector3();
+    const rgt = new THREE.Vector3();
+    const mv  = new THREE.Vector3();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      // Animate water ripples, waterfall curtain streaks, foam pulse & falling splash droplets
+      const elapsed = clock.elapsedTime;
+      waterNormal.offset.x += dt * 0.032;
+      waterNormal.offset.y += dt * 0.022;
+      fallNormal.offset.y  -= dt * 0.62;
+      wfColorTex.offset.y  -= dt * 0.78;
+      if (waterfallFoamObj) {
+        waterfallFoamObj.scale.y = 1.0 + Math.sin(elapsed * 5.2) * 0.10;
+      }
+      const pAttr = dropGeo.attributes.position;
+      for (let i = 0; i < DROP_COUNT; i++) {
+        let y = pAttr.array[i * 3 + 1] - dropVel[i] * dt;
+        let z = pAttr.array[i * 3 + 2] + 0.34 * dt;
+        if (y < 0.18) {
+          y = 1.63 + Math.random() * 0.06;
+          z = -13.46 + Math.random() * 0.10;
+          pAttr.array[i * 3 + 0] = -22.15 + Math.random() * 4.30;
+        }
+        pAttr.array[i * 3 + 1] = y;
+        pAttr.array[i * 3 + 2] = z;
+      }
+      pAttr.needsUpdate = true;
+
+      if (curtain.classList.contains('hidden')) {
+        const fIn = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
+        const sIn = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
+        const uIn = (keys['KeyE'] || (state.flyMode && keys['Space']) ? 1 : 0) - (keys['KeyQ'] || keys['KeyC'] ? 1 : 0);
+        const fast = keys['ShiftLeft'] || keys['ShiftRight'];
+
+        if (fIn !== 0 || sIn !== 0 || uIn !== 0) {
+          state.transitioning = false;
+        }
+
+        if (state.transitioning) {
+          const lerpT = 1 - Math.exp(-5.5 * dt);
+          state.pos.lerp(state.targetPos, lerpT);
+          state.yaw   += (state.targetYaw - state.yaw) * lerpT;
+          state.pitch += (state.targetPitch - state.pitch) * lerpT;
+          if (state.pos.distanceTo(state.targetPos) < 0.04) state.transitioning = false;
+        } else {
+          // Smooth damped look
+          const lookT = 1 - Math.exp(-18 * dt);
+          state.yaw   += (state.targetYaw - state.yaw) * lookT;
+          state.pitch += (state.targetPitch - state.pitch) * lookT;
+
+          fwd.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+          rgt.set( Math.cos(state.yaw), 0, -Math.sin(state.yaw));
+          mv.set(0, 0, 0);
+          if (fIn) mv.addScaledVector(fwd, fIn);
+          if (sIn) mv.addScaledVector(rgt, sIn);
+          if (mv.lengthSq() > 0) mv.normalize();
+
+          if (state.flyMode) {
+            const spd = fast ? 22.0 : 10.5;
+            state.pos.addScaledVector(mv, spd * dt);
+            state.pos.y = Math.max(1.4, Math.min(62.0, state.pos.y + uIn * spd * 0.75 * dt));
+          } else {
+            const spd = fast ? 9.0 : 4.8;
+            state.pos.addScaledVector(mv, spd * dt);
+            if (keys['Space'] && state.onGround) {
+              state.velY = 5.4;
+              state.onGround = false;
+            }
+            state.velY -= 15.0 * dt;
+            state.pos.y += state.velY * dt;
+            if (state.pos.y <= 1.72) {
+              state.pos.y = 1.72;
+              state.velY = 0;
+              state.onGround = true;
+            }
+          }
+          state.pos.x = Math.max(-56, Math.min(60, state.pos.x));
+          state.pos.z = Math.max(-70, Math.min(52, state.pos.z));
+          state.targetPos.copy(state.pos);
+        }
+      }
+
+      camera.position.copy(state.pos);
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = state.yaw;
+      camera.rotation.x = state.pitch;
+
+      // Spatial waterfall murmur volume when ambient sound is enabled
+      if (audioOn && ambGain && ambCtx) {
+        const dWf = state.pos.distanceTo(wfWorldPos);
+        const vol = Math.max(0.015, Math.min(0.28, 2.2 / (dWf + 3.5)));
+        ambGain.gain.setTargetAtTime(vol, ambCtx.currentTime, 0.15);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
